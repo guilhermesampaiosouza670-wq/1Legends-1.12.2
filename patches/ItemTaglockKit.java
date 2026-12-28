@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.EnumActionResult;
 import net.minecraft.util.EnumHand;
@@ -20,22 +21,35 @@ public class ItemTaglockKit extends Item {
         setMaxDamage(64);
         setCreativeTab(net.minecraft.creativetab.CreativeTabs.MISC);
     }
-    @Override public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target, EnumHand hand) {
-        if (!player.world.isRemote) {
-            stack.getOrCreateSubCompound("Taglock").setUniqueId("voodoo_target", target.getUniqueID());
-            stack.getTagCompound().getCompoundTag("Taglock").setString("voodoo_name", target.getName());
-            stack.damageItem(1, player);
-            player.sendMessage(new TextComponentString("Vínculo capturado: " + target.getName() + ". Agache e clique com o kit enquanto segura um boneco na outra mão."));
-        }
+
+    @Override
+    public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer player, EntityLivingBase target, EnumHand hand) {
+        if (player.world.isRemote) return true;
+
+        NBTTagCompound tag = stack.getOrCreateSubCompound("Taglock");
+        tag.setUniqueId("voodoo_target", target.getUniqueID());
+        tag.setString("voodoo_name", target.getName());
+
+        if (!player.capabilities.isCreativeMode) stack.damageItem(1, player);
+        player.sendMessage(new TextComponentString(
+            "Vínculo capturado: " + target.getName() +
+            ". Agache e clique com o kit segurando um boneco na outra mão."
+        ));
         return true;
     }
-    @Override public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer player, EnumHand hand) {
+
+    @Override
+    public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer player, EnumHand hand) {
         ItemStack kit = player.getHeldItem(hand);
         ItemStack other = player.getHeldItem(hand == EnumHand.MAIN_HAND ? EnumHand.OFF_HAND : EnumHand.MAIN_HAND);
-        if (!world.isRemote && other.getItem() == ModItems.POPPET && kit.hasTagCompound() && kit.getTagCompound().hasKey("Taglock")) {
-            net.minecraft.nbt.NBTTagCompound tag = kit.getTagCompound().getCompoundTag("Taglock");
+
+        if (!world.isRemote && player.isSneaking() && other.getItem() == ModItems.POPPET
+                && kit.hasTagCompound() && kit.getTagCompound().hasKey("Taglock")) {
+            NBTTagCompound tag = kit.getTagCompound().getCompoundTag("Taglock");
             if (tag.hasUniqueId("voodoo_target")) {
-                other.getOrCreateSubCompound("VoodooPoppet").setUniqueId("owner", tag.getUniqueId("voodoo_target"));
+                NBTTagCompound bound = other.getOrCreateSubCompound("VoodooPoppet");
+                bound.setUniqueId("owner", tag.getUniqueId("voodoo_target"));
+                bound.setString("owner_name", tag.getString("voodoo_name"));
                 player.sendMessage(new TextComponentString("Boneco vinculado a " + tag.getString("voodoo_name") + "."));
                 return new ActionResult<>(EnumActionResult.SUCCESS, kit);
             }
