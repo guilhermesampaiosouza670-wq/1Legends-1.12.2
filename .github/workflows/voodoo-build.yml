@@ -15,7 +15,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Reassemble source archive and apply build fixes
+      - name: Reassemble source archive and apply mapping compatibility fixes
         shell: bash
         run: |
           cat source/parts/part*.b64 > /tmp/voodoo-source.tar.gz.b64
@@ -24,13 +24,11 @@ jobs:
           tar -xzf /tmp/voodoo-source.tar.gz -C _build
           PROJECT="_build/VoodooPoppets-Forge-1.12.2"
           cp patches/build.gradle "$PROJECT/build.gradle"
-          cp patches/ItemPoppet.java "$PROJECT/src/main/java/br/com/voodoo1122/item/ItemPoppet.java"
-          cp patches/ItemTaglockKit.java "$PROJECT/src/main/java/br/com/voodoo1122/item/ItemTaglockKit.java"
-          cp patches/BlockPoppetShelf.java "$PROJECT/src/main/java/br/com/voodoo1122/block/BlockPoppetShelf.java"
+          find "$PROJECT/src/main/java" -name '*.java' -print0 | xargs -0 sed -i \
+            -e 's/setUnlocalizedName/setTranslationKey/g' \
+            -e 's/getUnlocalizedName/getTranslationKey/g'
           test -f "$PROJECT/build.gradle"
           test -f "$PROJECT/src/main/java/br/com/voodoo1122/item/ItemPoppet.java"
-          test -f "$PROJECT/src/main/java/br/com/voodoo1122/item/ItemTaglockKit.java"
-          test -f "$PROJECT/src/main/java/br/com/voodoo1122/block/BlockPoppetShelf.java"
 
       - name: Set up Java 8
         uses: actions/setup-java@v4
