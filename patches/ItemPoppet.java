@@ -20,13 +20,13 @@ import java.util.List;
 public class ItemPoppet extends Item {
     public ItemPoppet() {
         setRegistryName(VoodooPoppets.MODID, "poppet");
-        setUnlocalizedName(VoodooPoppets.MODID + ".poppet");
+        setTranslationKey(VoodooPoppets.MODID + ".poppet");
         setHasSubtypes(true);
         setMaxStackSize(1);
         setCreativeTab(CreativeTabs.MISC);
     }
     @Override public int getMetadata(int damage) { return Math.max(0, Math.min(39, damage)); }
-    @Override public String getUnlocalizedName(ItemStack stack) { return "item." + VoodooPoppets.MODID + ".poppet_" + String.format("%02d", getMetadata(stack.getMetadata())); }
+    @Override public String getTranslationKey(ItemStack stack) { return "item." + VoodooPoppets.MODID + ".poppet_" + String.format("%02d", getMetadata(stack.getMetadata())); }
     @Override public void getSubItems(CreativeTabs tab, NonNullList<ItemStack> items) {
         if (isInCreativeTab(tab)) for (int i=0;i<40;i++) items.add(new ItemStack(this,1,i));
     }
