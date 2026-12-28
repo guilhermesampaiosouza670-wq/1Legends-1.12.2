@@ -37,9 +37,21 @@ jobs:
 
       - name: Build mod
         working-directory: _build/VoodooPoppets-Forge-1.12.2
-        run: gradle --no-daemon clean build
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon clean build --stacktrace --info 2>&1 | tee build.log
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoodooPoppets-build-diagnostics
+          path: _build/VoodooPoppets-Forge-1.12.2/build.log
+          if-no-files-found: warn
 
       - name: Upload JAR
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: VoodooPoppets-Forge-1.12.2
