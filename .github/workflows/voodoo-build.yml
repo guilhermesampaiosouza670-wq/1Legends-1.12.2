@@ -38,52 +38,61 @@ jobs:
           if [ -z "$MODID" ]; then MODID=voodoopoppets; fi
           echo "MODID=$MODID" >> "$GITHUB_ENV"
 
-          # Install the purpose-made 64x64 item texture and its inventory model.
+          # Generate a distinct 32x32 inventory sprite for each of the 40 existing models.
           ASSET_ROOT="$PROJECT/src/main/resources/assets/$MODID"
-          mkdir -p "$ASSET_ROOT/textures/items" "$ASSET_ROOT/models/item"
-          base64 --decode patches/poppet_base_64.png.b64 > "$ASSET_ROOT/textures/items/poppet.png"
-          cat > "$ASSET_ROOT/models/item/poppet.json" <<EOF
-          {
-            "parent": "item/generated",
-            "textures": {
-              "layer0": "$MODID:items/poppet"
-            }
-          }
-          EOF
+          mkdir -p "$ASSET_ROOT/textures/items"
+          base64 --decode patches/poppet_base_64.png.b64 > /tmp/poppet_base.png
+          python3 -m pip install --quiet pillow
+          python3 - "$ASSET_ROOT" <<'PY'
+          from PIL import Image
+          import colorsys
+          import os
+          import sys
 
-          # Explicitly register every metadata variant for Forge 1.12.2.
-          mkdir -p "$PROJECT/src/main/java/br/com/voodoo1122/client"
-          cat > "$PROJECT/src/main/java/br/com/voodoo1122/client/ClientPoppetModelBootstrap.java" <<'JAVA'
-          package br.com.voodoo1122.client;
+          asset_root = sys.argv[1]
+          texture_dir = os.path.join(asset_root, "textures", "items")
+          palette = [
+              "#a34dff", "#d92745", "#5a2b78", "#45d2ff", "#54c86b",
+              "#e6417d", "#9b67e8", "#dfbd49", "#aab5c2", "#f4c93f",
+              "#66d8f0", "#51c98e", "#ff7136", "#28b8da", "#ff563d",
+              "#ffe16b", "#9aa7c9", "#8c68db", "#69dfff", "#d34ce4",
+              "#57cc7c", "#91d9bc", "#62d9ed", "#f0e4ae", "#9067ff",
+              "#63bdf4", "#ff9b35", "#55328f", "#a1c65b", "#dbb35a",
+              "#b67cff", "#d9e7f8", "#edbd4b", "#45d3df", "#ad8dda",
+              "#e35e78", "#42c7a6", "#b05dff", "#ef91b6", "#f2d36c"
+          ]
+          source = Image.open("/tmp/poppet_base.png").convert("RGBA")
+          source = source.resize((32, 32), Image.Resampling.NEAREST)
+          for index, hex_color in enumerate(palette):
+              rgb = tuple(int(hex_color[k:k+2], 16) for k in (1, 3, 5))
+              target_h, target_s, _ = colorsys.rgb_to_hsv(*(v / 255.0 for v in rgb))
+              out = source.copy()
+              px = out.load()
+              for y in range(32):
+                  for x in range(32):
+                      r, g, b, a = px[x, y]
+                      if a == 0:
+                          continue
+                      h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+                      # Recolor only the original red and purple magical details.
+                      if s > 0.28 and (h < 0.045 or h > 0.95):
+                          nh = target_h
+                          ns = max(s, min(0.95, target_s))
+                          nr, ng, nb = colorsys.hsv_to_rgb(nh, ns, v)
+                          px[x, y] = (int(nr * 255), int(ng * 255), int(nb * 255), a)
+                      elif s > 0.28 and 0.56 <= h <= 0.88:
+                          nh = (target_h + 0.10) % 1.0
+                          ns = max(s, min(0.95, target_s))
+                          nr, ng, nb = colorsys.hsv_to_rgb(nh, ns, v)
+                          px[x, y] = (int(nr * 255), int(ng * 255), int(nb * 255), a)
+              out.save(os.path.join(texture_dir, "poppet_%02d.png" % index), optimize=True)
+          PY
 
-          import br.com.voodoo1122.VoodooPoppets;
-          import br.com.voodoo1122.init.ModItems;
-          import net.minecraft.client.renderer.block.model.ModelResourceLocation;
-          import net.minecraftforge.client.event.ModelRegistryEvent;
-          import net.minecraftforge.client.model.ModelLoader;
-          import net.minecraftforge.fml.common.Mod;
-          import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
-          import net.minecraftforge.fml.relauncher.Side;
-
-          @Mod.EventBusSubscriber(modid = VoodooPoppets.MODID, value = Side.CLIENT)
-          public final class ClientPoppetModelBootstrap {
-              private ClientPoppetModelBootstrap() {}
-
-              @SubscribeEvent
-              public static void registerPoppetModels(ModelRegistryEvent event) {
-                  for (int metadata = 0; metadata < 40; metadata++) {
-                      ModelLoader.setCustomModelResourceLocation(
-                          ModItems.POPPET,
-                          metadata,
-                          new ModelResourceLocation(VoodooPoppets.MODID + ":poppet", "inventory")
-                      );
-                  }
-              }
-          }
-          JAVA
-
-          test -s "$ASSET_ROOT/textures/items/poppet.png"
-          test -s "$ASSET_ROOT/models/item/poppet.json"
+          # Preserve the existing 40 model files and check their matching textures.
+          for i in $(seq -w 0 39); do
+            test -s "$ASSET_ROOT/models/item/poppet_$i.json"
+            test -s "$ASSET_ROOT/textures/items/poppet_$i.png"
+          done
 
       - name: Set up Java 8
         uses: actions/setup-java@v4
@@ -109,7 +118,9 @@ jobs:
         run: |
           JAR=$(find build/libs -maxdepth 1 -name '*.jar' ! -name '*sources*' | head -n1)
           test -n "$JAR"
-          jar tf "$JAR" | grep -q "assets/$MODID/textures/items/poppet.png"
+          for i in $(seq -w 0 39); do
+            jar tf "$JAR" | grep -q "assets/$MODID/textures/items/poppet_$i.png"
+          done
 
       - name: Upload build diagnostics
         if: always()
