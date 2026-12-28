@@ -24,6 +24,9 @@ jobs:
           tar -xzf /tmp/voodoo-source.tar.gz -C _build
           PROJECT="_build/VoodooPoppets-Forge-1.12.2"
           cp patches/build.gradle "$PROJECT/build.gradle"
+          cp patches/ItemPoppet.java "$PROJECT/src/main/java/br/com/voodoo1122/item/ItemPoppet.java"
+          cp patches/ItemTaglockKit.java "$PROJECT/src/main/java/br/com/voodoo1122/item/ItemTaglockKit.java"
+          cp patches/BlockPoppetShelf.java "$PROJECT/src/main/java/br/com/voodoo1122/block/BlockPoppetShelf.java"
           find "$PROJECT/src/main/java" -name '*.java' -print0 | xargs -0 sed -i \
             -e 's/setUnlocalizedName/setTranslationKey/g' \
             -e 's/getUnlocalizedName/getTranslationKey/g'
